@@ -48,6 +48,9 @@ const browser = String.raw`
     TextDecoder.prototype.decode = function (bytes) {
         return __decodeText(Array.from(bytes || []), this.encoding, this.fatal);
     };
+    function atob(value) {
+        return JSON.parse(__atob(String(value)));
+    }
     function $(value) {
         if (typeof value === "function") {
             return;
@@ -106,7 +109,8 @@ export default class ScriptSandbox {
             decodeText.dispose();
             for (const [name, fn] of Object.entries({
                 "btoa": (value: string) => Buffer.from(value, "binary").toString("base64"),
-                "atob": (value: string) => Buffer.from(value, "base64").toString("binary")
+                // Escape NUL bytes before passing the binary string through QuickJS.
+                "__atob": (value: string) => JSON.stringify(Buffer.from(value, "base64").toString("binary"))
             })) {
                 const handle = context.newFunction(name, (value) => context.newString(fn(String(context.dump(value)))));
                 context.setProp(context.global, name, handle);
